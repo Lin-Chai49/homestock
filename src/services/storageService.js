@@ -4,6 +4,14 @@ import { DEFAULT_LOCATIONS } from '@/constants/locations.js';
 import { DEFAULTS, ITEM_STATUS } from '@/constants/thresholds.js';
 
 const SETTINGS_KEY = 'app';
+const BACKUP_KEY_TYPES = {
+  items: ['id', 'number'],
+  categories: ['key', 'string'],
+  locations: ['id', 'string'],
+  consumptions: ['id', 'number'],
+  shoppingList: ['id', 'number'],
+  settings: ['key', 'string'],
+};
 
 export function defaultSettings() {
   return {
@@ -134,22 +142,41 @@ export async function getExpiredItems() {
   return db.getAllFromIndex('items', 'byStatus', ITEM_STATUS.EXPIRED);
 }
 
-/** Reduce item quantity, optionally creating a consumption record */
+/** Deduct available stock and record the actual consumption in one transaction. */
 export async function consumeItem({ id, amount = 1, scene = 'daily', note = '' }) {
-  const item = await getItem(id);
-  if (!item) return null;
-  const remaining = Math.max(0, item.quantity - amount);
-  const patch = { quantity: remaining };
-  if (remaining === 0) patch.status = ITEM_STATUS.CONSUMED;
-  await updateItem(id, patch);
-  await addConsumption({
-    itemId: item.id,
-    itemName: item.name,
-    amount: -Math.abs(amount),
-    scene,
-    note,
-    timestamp: Date.now(),
-  });
+  const itemId = Number(id);
+  const requested = Number(amount);
+  if (!Number.isFinite(itemId) || !Number.isFinite(requested) || requested <= 0) return null;
+
+  const db = await getDB();
+  const tx = db.transaction(['items', 'consumptions'], 'readwrite');
+  const items = tx.objectStore('items');
+  const item = await items.get(itemId);
+  const used = Math.min(item?.quantity ?? 0, requested);
+  if (!Number.isFinite(used) || used <= 0) {
+    await tx.done;
+    return null;
+  }
+
+  const remaining = item.quantity - used;
+  const now = Date.now();
+  await Promise.all([
+    tx.objectStore('consumptions').add({
+      itemId: item.id,
+      itemName: item.name,
+      amount: -used,
+      scene,
+      note,
+      timestamp: now,
+    }),
+    items.put({
+      ...item,
+      quantity: remaining,
+      status: remaining === 0 ? ITEM_STATUS.CONSUMED : item.status,
+      updatedAt: now,
+    }),
+    tx.done,
+  ]);
   return { remaining, item };
 }
 
@@ -315,29 +342,35 @@ export async function exportAll() {
 }
 
 export async function importAll(json) {
-  if (!json || json.schema !== 'HomeStockDB') {
+  if (!json || json.schema !== 'HomeStockDB' || json.version !== 1) {
     throw new Error('备份文件格式不正确');
   }
+  for (const [name, [key, type]] of Object.entries(BACKUP_KEY_TYPES)) {
+    const records = json[name];
+    if (!Array.isArray(records) || records.some((record) => typeof record?.[key] !== type)) {
+      throw new Error('备份文件中的数据表缺失或格式不正确');
+    }
+  }
+
   const db = await getDB();
-  const tx = db.transaction(
-    ['items', 'categories', 'locations', 'consumptions', 'shoppingList', 'settings'],
-    'readwrite',
-  );
-  await Promise.all([
-    tx.objectStore('items').clear(),
-    tx.objectStore('categories').clear(),
-    tx.objectStore('locations').clear(),
-    tx.objectStore('consumptions').clear(),
-    tx.objectStore('shoppingList').clear(),
-    tx.objectStore('settings').clear(),
-  ]);
-  for (const i of json.items || []) await tx.objectStore('items').put(i);
-  for (const c of json.categories || []) await tx.objectStore('categories').put(c);
-  for (const l of json.locations || []) await tx.objectStore('locations').put(l);
-  for (const co of json.consumptions || []) await tx.objectStore('consumptions').put(co);
-  for (const s of json.shoppingList || []) await tx.objectStore('shoppingList').put(s);
-  for (const st of json.settings || []) await tx.objectStore('settings').put(st);
-  await tx.done;
+  const names = Object.keys(BACKUP_KEY_TYPES);
+  const tx = db.transaction(names, 'readwrite');
+  const restore = names.map(async (name) => {
+    const store = tx.objectStore(name);
+    await store.clear();
+    for (const record of json[name]) await store.add(record);
+  });
+  try {
+    await Promise.all([...restore, tx.done]);
+  } catch (error) {
+    try {
+      tx.abort();
+    } catch {
+      // IndexedDB may have already aborted after a failed write.
+    }
+    await tx.done.catch(() => {});
+    throw error;
+  }
 }
 
 /** Clear all user data; keeps default categories + locations + settings */

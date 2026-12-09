@@ -135,12 +135,12 @@ const currentMonthSpend = computed(() => {
 
 const byCategorySeries = computed(() => {
   const palette = ['#FF6B35', '#FFC857', '#7FB069', '#3D7EC9', '#C44569', '#A4D7A6', '#E54B4B', '#A89888'];
-  return breakdown.value.byCategory
+  return breakdown.value.currentMonthByCategory
     .filter((b) => b.total > 0)
     .sort((a, b) => b.total - a.total)
     .map((b, i) => ({
       name: categoryName(b.category),
-      value: Math.round(b.total),
+      value: b.total,
       color: palette[i % palette.length],
     }));
 });

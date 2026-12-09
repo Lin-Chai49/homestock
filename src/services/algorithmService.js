@@ -130,25 +130,33 @@ export function decorateItem(item) {
   };
 }
 
-/** Monthly spend per category over the last N months */
+/** Monthly spending totals and the current month's category breakdown. */
 export function spendByCategoryByMonth(items, monthsBack = 6) {
-  const start = dayjs().subtract(monthsBack - 1, 'month').startOf('month');
+  const now = dayjs();
+  const currentMonth = now.format('YYYY-MM');
+  const start = now.subtract(monthsBack - 1, 'month').startOf('month');
   const months = [];
   for (let i = 0; i < monthsBack; i++) {
     months.push(start.add(i, 'month').format('YYYY-MM'));
   }
   const byMonth = new Map(months.map((m) => [m, 0]));
-  const byCategory = new Map();
+  const currentMonthByCategory = new Map();
   for (const it of items) {
     if (!it.purchaseDate) continue;
     const m = dayjs(it.purchaseDate).format('YYYY-MM');
-    if (byMonth.has(m)) byMonth.set(m, byMonth.get(m) + Number(it.price || 0));
-    byCategory.set(it.category, (byCategory.get(it.category) || 0) + Number(it.price || 0));
+    const price = Number(it.price || 0);
+    if (byMonth.has(m)) byMonth.set(m, byMonth.get(m) + price);
+    if (m === currentMonth) {
+      currentMonthByCategory.set(it.category, (currentMonthByCategory.get(it.category) || 0) + price);
+    }
   }
   return {
     months,
     monthly: months.map((m) => ({ month: m, total: byMonth.get(m) })),
-    byCategory: [...byCategory.entries()].map(([category, total]) => ({ category, total })),
+    currentMonthByCategory: [...currentMonthByCategory].map(([category, total]) => ({
+      category,
+      total,
+    })),
   };
 }
 

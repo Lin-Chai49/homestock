@@ -94,7 +94,13 @@
             </div>
 
             <div class="sheet-actions">
-              <button class="btn btn-ghost btn-block" @click="consume">记录消耗</button>
+              <button
+                class="btn btn-ghost btn-block"
+                :disabled="detailItem.quantity <= 0"
+                @click="consume"
+              >
+                记录消耗
+              </button>
               <button class="btn btn-secondary btn-block" @click="markExpired">标记过期</button>
               <button class="btn btn-danger btn-block" @click="onDelete">删除</button>
             </div>
@@ -194,10 +200,17 @@ async function adjustQty(delta) {
 }
 
 async function consume() {
-  if (!detailItem.value) return;
-  await items.consume({ id: detailItem.value.id, amount: 1 });
-  detailItem.value = items.list.find((i) => i.id === detailItem.value.id) || null;
-  toast('已记录消耗');
+  const id = detailItem.value?.id;
+  if (id == null) return;
+  try {
+    const result = await items.consume({ id, amount: 1 });
+    if (detailItem.value?.id === id) {
+      detailItem.value = items.list.find((i) => i.id === id) || null;
+    }
+    if (result) toast('已记录消耗');
+  } catch {
+    toast('记录消耗失败，请重试');
+  }
 }
 
 async function markExpired() {

@@ -145,15 +145,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRouter, RouterLink } from 'vue-router';
 import AppBar from '@/components/layout/AppBar.vue';
 import StatCard from '@/components/StatCard.vue';
 import ExpiryCard from '@/components/ExpiryCard.vue';
 import EmptyState from '@/components/EmptyState.vue';
-import BarChart from '@/components/charts/BarChart.vue';
-import DoughnutChart from '@/components/charts/DoughnutChart.vue';
 import { useItemsStore } from '@/stores/items.js';
 import { useCategoriesStore } from '@/stores/categories.js';
 import { useLocationsStore } from '@/stores/locations.js';
@@ -164,6 +162,9 @@ import { locationName } from '@/constants/locations.js';
 import { formatMoney } from '@/utils/format.js';
 import { formatRelativeExpiry } from '@/services/dateService.js';
 import dayjs from 'dayjs';
+
+const BarChart = defineAsyncComponent(() => import('@/components/charts/BarChart.vue'));
+const DoughnutChart = defineAsyncComponent(() => import('@/components/charts/DoughnutChart.vue'));
 
 const router = useRouter();
 const items = useItemsStore();

@@ -1,40 +1,25 @@
 import * as echarts from 'echarts/core';
+import { LineChart, BarChart, PieChart } from 'echarts/charts';
 import {
-  LineChart,
-  BarChart,
-  PieChart,
-  CustomChart,
-} from 'echarts/charts';
-import {
+  GraphicComponent,
   GridComponent,
   TooltipComponent,
-  TitleComponent,
   LegendComponent,
-  DatasetComponent,
-  TransformComponent,
   MarkPointComponent,
-  MarkLineComponent,
-  MarkAreaComponent,
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { LabelLayout, UniversalTransition } from 'echarts/features';
+import { LabelLayout } from 'echarts/features';
 
 echarts.use([
   LineChart,
   BarChart,
   PieChart,
-  CustomChart,
+  GraphicComponent,
   GridComponent,
   TooltipComponent,
-  TitleComponent,
   LegendComponent,
-  DatasetComponent,
-  TransformComponent,
   MarkPointComponent,
-  MarkLineComponent,
-  MarkAreaComponent,
   LabelLayout,
-  UniversalTransition,
   CanvasRenderer,
 ]);
 

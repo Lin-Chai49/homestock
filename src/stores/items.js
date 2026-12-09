@@ -42,8 +42,9 @@ export const useItemsStore = defineStore('items', () => {
   }
 
   async function consume({ id, amount = 1, scene = 'daily' }) {
-    await storage.consumeItem({ id, amount, scene });
+    const result = await storage.consumeItem({ id, amount, scene });
     await loadAll();
+    return result;
   }
 
   async function markExpiredItems() {

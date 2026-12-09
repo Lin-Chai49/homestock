@@ -12,6 +12,7 @@ import {
   wasteRate,
   efficiencyGrade,
   decorateItem,
+  spendByCategoryByMonth,
 } from '@/services/algorithmService.js';
 
 const NOW = new Date('2026-05-13T12:00:00');
@@ -23,6 +24,24 @@ describe('algorithmService', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('groups only the current month by category while retaining earlier monthly totals', () => {
+    const items = [
+      { purchaseDate: '2026-04-30', category: 'food', price: 20 },
+      { purchaseDate: '2026-05-01', category: 'food', price: 2.5 },
+      { purchaseDate: '2026-05-10', category: 'daily', price: 5 },
+      { purchaseDate: '2026-06-01', category: 'food', price: 35 },
+    ];
+    const result = spendByCategoryByMonth(items, 2);
+    expect(result.monthly).toEqual([
+      { month: '2026-04', total: 20 },
+      { month: '2026-05', total: 7.5 },
+    ]);
+    expect(result.currentMonthByCategory).toEqual([
+      { category: 'food', total: 2.5 },
+      { category: 'daily', total: 5 },
+    ]);
   });
 
   describe('averageDailyConsumption', () => {

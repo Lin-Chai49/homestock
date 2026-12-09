@@ -101,6 +101,29 @@ describe('storageService', () => {
     expect(item.status).toBe('consumed');
   });
 
+  it('records only the stock actually used when consumption requests overlap', async () => {
+    const id = await addItem({ name: 'Milk', quantity: 3 });
+
+    await Promise.all([
+      consumeItem({ id, amount: 2 }),
+      consumeItem({ id, amount: 2 }),
+      consumeItem({ id, amount: 2 }),
+    ]);
+
+    expect(await getItem(id)).toMatchObject({ quantity: 0, status: 'consumed' });
+    expect((await getConsumptionsByItem(id)).map(({ amount }) => amount)).toEqual([-2, -1]);
+  });
+
+  it('ignores zero and negative consumption amounts', async () => {
+    const id = await addItem({ name: 'Milk', quantity: 3 });
+
+    await consumeItem({ id, amount: 0 });
+    await consumeItem({ id, amount: -2 });
+
+    expect(await getItem(id)).toMatchObject({ quantity: 3, status: 'active' });
+    expect(await getConsumptionsByItem(id)).toEqual([]);
+  });
+
   it('addConsumption + getConsumptionsByItem', async () => {
     await addConsumption({ itemId: 99, itemName: 'X', amount: -1 });
     const list = await getConsumptionsByItem(99);
@@ -150,6 +173,27 @@ describe('storageService', () => {
 
   it('importAll rejects malformed payload', async () => {
     await expect(importAll({ foo: 'bar' })).rejects.toThrow();
+  });
+
+  it('keeps all existing data when a backup is incomplete', async () => {
+    await addItem({ name: 'Milk' });
+    const { exportedAt: _exportedAt, ...before } = await exportAll();
+    const { shoppingList, ...incomplete } = before;
+    expect(shoppingList).toEqual([]);
+    await expect(importAll(incomplete)).rejects.toThrow();
+    expect(await exportAll()).toMatchObject(before);
+  });
+
+  it('rolls back all restored stores when a backup contains duplicate keys', async () => {
+    await addItem({ name: 'Milk' });
+    const { exportedAt: _exportedAt, ...before } = await exportAll();
+    const duplicated = {
+      ...before,
+      items: [{ id: 1, name: 'Tea' }],
+      categories: [before.categories[0], before.categories[0]],
+    };
+    await expect(importAll(duplicated)).rejects.toThrow();
+    expect(await exportAll()).toMatchObject(before);
   });
 
   it('clearUserData preserves categories + locations', async () => {
